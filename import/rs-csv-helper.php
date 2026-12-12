@@ -1,5 +1,7 @@
 <?php
 
+defined( 'ABSPATH' ) || exit;
+
 class RS_CSV_Helper {
 
 	const DELIMITER = ",";

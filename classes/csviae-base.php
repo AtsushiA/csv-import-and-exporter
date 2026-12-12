@@ -5,6 +5,8 @@
  * @package CSV_Import_and_Exporter
  */
 
+defined( 'ABSPATH' ) || exit;
+
 // phpcs:disable WordPress.Files.FileName.InvalidClassFileName, WordPress.NamingConventions.ValidClassName
 
 /**

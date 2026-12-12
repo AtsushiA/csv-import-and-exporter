@@ -166,6 +166,13 @@ csv-import-and-exporter/
 
 ## Changelog
 
+### 1.1.1 — 2026-12-12
+- セキュリティ修正：CSV 取り込みでリモートのサムネイル画像を `download_url()` と `wp_handle_sideload()` で取得し、拡張子と実際の中身を検証（URL が .php で終わるファイルが uploads に書き込まれないように）
+- セキュリティ修正：ローカルパス指定のサムネイルは uploads 配下かつ許可されたファイル形式のみ登録
+- セキュリティ修正：エクスポート CSV を公開ディレクトリの一時ファイルを使わずに出力し、attachment としてダウンロード
+- セキュリティ修正：数式として解釈されるセル（= + - @ などで始まる値）の先頭に ' を付けて出力（CSV インジェクション対策、`csviae_escape_formulas` フィルターで変更可）
+- 未ログインユーザー向けの `wp_ajax_nopriv_download` を削除し、クラスファイルに直接アクセス防止ガードを追加
+
 ### 1.1.0 — 2026-06-20
 - 開発・CI 基盤を整備：phpcs（WPCS）、PHPUnit 統合テスト、Plugin Check を GitHub Actions で自動実行
 - `CSVIAE_Exporter` の統合テストを追加（`tests/phpunit/`）
