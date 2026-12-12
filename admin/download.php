@@ -69,34 +69,40 @@ if ( ! $exporter->is_valid() ) {
 	return;
 }
 
-// Write to a temporary file, then stream to browser.
+// Build the CSV in memory (php://temp spills to a private temp file when large),
+// so nothing is ever written to a web-accessible directory.
 $post_type_name = sanitize_key( wp_unslash( $_POST['type'] ) ); // phpcs:ignore WordPress.Security.NonceVerification
 $filename       = 'export-' . $post_type_name . '-' . date_i18n( 'Y-m-d_H-i-s' ) . '.csv';
-$filepath       = CSVIAE_PLUGIN_DIR . '/download/' . $filename;
 
 // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen
-$fp = fopen( $filepath, 'w' );
+$fp = fopen( 'php://temp', 'w+' );
 if ( ! $fp ) {
 	echo esc_html( 'ファイルの書き込みに失敗しました。' );
 	return;
 }
 
 $count = $exporter->export( $fp );
-// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose
-fclose( $fp );
 
 if ( false === $count || 0 === $count ) {
-	// phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink
-	unlink( $filepath );
+	// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose
+	fclose( $fp );
 	echo esc_html( '"' . $post_type_name . '" post type has no posts.' );
 	return;
 }
 
-header( 'Content-Type:application/octet-stream' );
-header( 'Content-Disposition:filename=' . $filename );
-header( 'Content-Length:' . filesize( $filepath ) );
-// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_readfile
-readfile( $filepath );
-// phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink
-unlink( $filepath );
+$size = ftell( $fp );
+rewind( $fp );
+
+nocache_headers();
+header( 'Content-Type: text/csv; charset=' . $exporter->get_string_code() );
+header( 'Content-Disposition: attachment; filename="' . $filename . '"' );
+header( 'X-Content-Type-Options: nosniff' );
+header( 'Content-Length: ' . $size );
+// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen
+$out = fopen( 'php://output', 'w' );
+stream_copy_to_stream( $fp, $out );
+// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose
+fclose( $out );
+// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose
+fclose( $fp );
 exit;

@@ -1,5 +1,7 @@
 <?php
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * A helper class for insert or update post data.
  *
@@ -352,15 +354,30 @@ class RSCSV_Import_Post_Helper
     {
         $post = $this->getPost();
         if ( $file && file_exists($file) ) {
+            // Only register files that live inside the uploads directory, so a CSV cannot
+            // turn arbitrary server files (wp-config.php, logs, ...) into attachments.
+            $upload_dir = wp_upload_dir();
+            $real_base  = realpath($upload_dir['basedir']);
+            $real_file  = realpath($file);
+            if ( ! $real_base || ! $real_file || 0 !== strpos($real_file, trailingslashit($real_base)) ) {
+                $this->addError('invalid_attachment_path', __('The attachment file must be inside the uploads directory.', 'really-simple-csv-importer'));
+                return 0;
+            }
+            $file = $real_file;
+
             $filename       = basename($file);
             $wp_filetype    = wp_check_filetype_and_ext($file, $filename);
             $ext            = empty( $wp_filetype['ext'] ) ? '' : $wp_filetype['ext'];
             $type           = empty( $wp_filetype['type'] ) ? '' : $wp_filetype['type'];
+            // Reject files whose real content does not match an allowed type.
+            if ( ! $ext || ! $type || ! in_array($type, get_allowed_mime_types(), true) ) {
+                $this->addError('invalid_attachment_type', __('Sorry, this file type is not permitted for security reasons.', 'really-simple-csv-importer'));
+                return 0;
+            }
             $proper_filename= empty( $wp_filetype['proper_filename'] ) ? '' : $wp_filetype['proper_filename'];
             $filename       = ($proper_filename) ? $proper_filename : $filename;
             $filename       = sanitize_file_name($filename);
 
-            $upload_dir     = wp_upload_dir();
             $guid           = $upload_dir['baseurl'] . '/' . _wp_relative_upload_path($file);
 
             $attachment = array_merge(array(
@@ -395,39 +412,49 @@ class RSCSV_Import_Post_Helper
     }
 
     /**
-     * A wrapper of wp_safe_remote_get
+     * Download a remote file into the uploads directory.
+     *
+     * The file goes through wp_handle_sideload(), so its extension and real content
+     * are checked against the allowed MIME types (a URL such as https://example.com/x.php
+     * is rejected instead of being written to uploads as x.php).
      *
      * @param (string) $url
-     * @param (array) $args
-     * @return (string) file path
+     * @param (array) $args Unused. Kept for backward compatibility.
+     * @return (string) file path, or an empty string on failure
      */
     public function remoteGet($url, $args = array())
     {
-        global $wp_filesystem;
-        if (!is_object($wp_filesystem)) {
-            WP_Filesystem();
+        if (!$url) {
+            return '';
         }
-        
-        if ($url && is_object($wp_filesystem)) {
-            $response = wp_safe_remote_get($url, $args);
-            if (!is_wp_error($response) && $response['response']['code'] === 200) {
-                $destination = wp_upload_dir();
-                $filename = basename($url);
-                $filepath = $destination['path'] . '/' . wp_unique_filename($destination['path'], $filename);
-                
-                $body = wp_remote_retrieve_body($response);
-                
-                if ( $body && $wp_filesystem->put_contents($filepath , $body, FS_CHMOD_FILE) ) {
-                    return $filepath;
-                } else {
-                    $this->addError('remote_get_failed', __('Could not get remote file.', 'really-simple-csv-importer'));
-                }
-            } elseif (is_wp_error($response)) {
-                $this->addError($response->get_error_code(), $response->get_error_message());
-            }
+
+        if (!function_exists('download_url') || !function_exists('wp_handle_sideload')) {
+            require_once ABSPATH . 'wp-admin/includes/file.php';
         }
-        
-        return '';
+
+        // download_url() uses wp_safe_remote_get(), which blocks requests to internal hosts.
+        $tmp = download_url($url);
+        if (is_wp_error($tmp)) {
+            $this->addError($tmp->get_error_code(), $tmp->get_error_message());
+            return '';
+        }
+
+        $filename = sanitize_file_name(wp_basename((string) wp_parse_url($url, PHP_URL_PATH)));
+        $file_array = array(
+            'name'     => $filename,
+            'tmp_name' => $tmp,
+            'error'    => 0,
+            'size'     => filesize($tmp),
+        );
+
+        $result = wp_handle_sideload($file_array, array('test_form' => false));
+        if (!empty($result['error'])) {
+            wp_delete_file($tmp);
+            $this->addError('remote_get_failed', $result['error']);
+            return '';
+        }
+
+        return $result['file'];
     }
     
     /**

@@ -5,6 +5,8 @@
  * @package CSV_Import_and_Exporter
  */
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Handles CSV export logic independently of HTTP or CLI context.
  */
@@ -187,7 +189,21 @@ class CSVIAE_Exporter {
 		// Header row + data rows.
 		$list = array_merge( array( array_keys( $results[0] ) ), $results );
 
+		/**
+		 * Filters whether cells that start like a spreadsheet formula are escaped.
+		 *
+		 * Escaping prefixes such cells with a single quote so Excel / LibreOffice show them
+		 * as text instead of running them (CSV injection). Disable only if the CSV is never
+		 * opened in a spreadsheet application.
+		 *
+		 * @param bool $escape Whether to escape formula-like cells. Default true.
+		 */
+		$escape_formulas = (bool) apply_filters( 'csviae_escape_formulas', true );
+
 		foreach ( $list as $row ) {
+			if ( $escape_formulas ) {
+				$row = array_map( array( __CLASS__, 'escape_formula' ), $row );
+			}
 			if ( 'UTF-8' !== $this->string_code && function_exists( 'mb_convert_variables' ) ) {
 				mb_convert_variables( $this->string_code, 'UTF-8', $row );
 			}
@@ -195,6 +211,33 @@ class CSVIAE_Exporter {
 		}
 
 		return count( $results );
+	}
+
+	/**
+	 * Prefixes a cell that a spreadsheet would treat as a formula with a single quote.
+	 *
+	 * Plain numbers such as "-5" or "+81" are left untouched.
+	 *
+	 * @param mixed $value Cell value.
+	 * @return mixed
+	 */
+	public static function escape_formula( $value ) {
+		if ( ! is_string( $value ) || '' === $value ) {
+			return $value;
+		}
+		if ( in_array( $value[0], array( '=', '+', '-', '@', "\t", "\r" ), true ) && ! is_numeric( $value ) ) {
+			return "'" . $value;
+		}
+		return $value;
+	}
+
+	/**
+	 * Character encoding of the generated CSV.
+	 *
+	 * @return string
+	 */
+	public function get_string_code() {
+		return $this->string_code;
 	}
 
 	/**

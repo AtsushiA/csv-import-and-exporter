@@ -154,4 +154,44 @@ class ExporterTest extends WP_UnitTestCase {
 		$color_index = array_search( 'color', $header, true );
 		$this->assertSame( 'blue', $result['rows'][1][ $color_index ] );
 	}
+
+	/**
+	 * Cells that start like a spreadsheet formula are prefixed with a single quote.
+	 */
+	public function test_escape_formula_prefixes_formula_like_cells() {
+		$this->assertSame( "'=HYPERLINK(\"http://example.com\")", CSVIAE_Exporter::escape_formula( '=HYPERLINK("http://example.com")' ) );
+		$this->assertSame( "'@SUM(A1)", CSVIAE_Exporter::escape_formula( '@SUM(A1)' ) );
+		$this->assertSame( "'+cmd", CSVIAE_Exporter::escape_formula( '+cmd' ) );
+		$this->assertSame( "'-cmd", CSVIAE_Exporter::escape_formula( '-cmd' ) );
+	}
+
+	/**
+	 * Plain text and numbers are left untouched.
+	 */
+	public function test_escape_formula_keeps_plain_values() {
+		$this->assertSame( 'Hello', CSVIAE_Exporter::escape_formula( 'Hello' ) );
+		$this->assertSame( '-5', CSVIAE_Exporter::escape_formula( '-5' ) );
+		$this->assertSame( '+81', CSVIAE_Exporter::escape_formula( '+81' ) );
+		$this->assertSame( '', CSVIAE_Exporter::escape_formula( '' ) );
+		$this->assertSame( 3, CSVIAE_Exporter::escape_formula( 3 ) );
+	}
+
+	/**
+	 * A post title written as a formula is escaped in the exported CSV.
+	 */
+	public function test_export_escapes_formula_in_title() {
+		self::factory()->post->create( array( 'post_title' => '=1+1' ) );
+		$exporter = new CSVIAE_Exporter(
+			array(
+				'post_type'    => 'post',
+				'posts_values' => array( 'post_title' ),
+			)
+		);
+
+		$result = $this->export_to_rows( $exporter );
+		$col    = array_search( 'post_title', $result['rows'][0], true );
+
+		$this->assertNotFalse( $col );
+		$this->assertSame( "'=1+1", $result['rows'][1][ $col ] );
+	}
 }

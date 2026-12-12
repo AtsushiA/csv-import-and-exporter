@@ -61,7 +61,6 @@ class CSV_Import_and_Exporter extends CSV_Import_and_Exporter_Base {
 		// Ajax actions.
 		add_action( 'wp_head', array( &$this, 'generate_js_params' ) );
 		add_action( 'wp_ajax_download', array( &$this, 'ajax_download' ) );
-		add_action( 'wp_ajax_nopriv_download', array( &$this, 'ajax_download' ) );
 
 		// プラグインの有効・無効時
 		register_activation_hook( __FILE__, array( $this, 'activationHook' ) );
@@ -177,14 +176,19 @@ EOL;
 
 	/**
 	 * プラグインが有効化されたときに実行
+	 *
+	 * 以前のバージョンは CSV を公開ディレクトリ download/ に一時保存していたため、
+	 * 残っているファイルとディレクトリを削除する。
 	 */
 	public function activationHook() {
-		// CSVを格納するDir
-		$directory_path = CSVIAE_PLUGIN_DIR . '/download/';
-		if ( ! file_exists( $directory_path ) ) {
-			mkdir( $directory_path, 0770 ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+		$directory_path = CSVIAE_PLUGIN_DIR . '/download';
+		if ( ! is_dir( $directory_path ) ) {
+			return;
 		}
-		chmod( $directory_path, 0770 ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+		foreach ( (array) glob( $directory_path . '/*.csv' ) as $file ) {
+			wp_delete_file( $file );
+		}
+		@rmdir( $directory_path ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged, WordPress.WP.AlternativeFunctions.file_system_operations_rmdir -- 空でなければ残す。
 	}
 }
 
