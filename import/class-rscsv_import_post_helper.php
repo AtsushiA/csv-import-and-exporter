@@ -155,6 +155,12 @@ class RSCSV_Import_Post_Helper
     {
         $scf_array = array();
         foreach ($data as $key => $value) {
+            // The attached file path is set only through the checked attachment code,
+            // not as a free meta column (it would skip the uploads-directory check).
+            if (in_array($key, array('_wp_attached_file', '_wp_attachment_metadata', '_wp_attachment_backup_sizes'), true)) {
+                $this->addError('protected_meta_key', sprintf(__('The meta key "%s" cannot be imported.', 'really-simple-csv-importer'), $key));
+                continue;
+            }
             $is_cfs = 0;
             $is_scf = 0;
             $is_acf = 0;
@@ -357,10 +363,8 @@ class RSCSV_Import_Post_Helper
             // Only register files that live inside the uploads directory, so a CSV cannot
             // turn arbitrary server files (wp-config.php, logs, ...) into attachments.
             $upload_dir = wp_upload_dir();
-            $real_base  = realpath($upload_dir['basedir']);
-            $real_file  = realpath($file);
-            if ( ! $real_base || ! $real_file || 0 !== strpos($real_file, trailingslashit($real_base)) ) {
-                $this->addError('invalid_attachment_path', __('The attachment file must be inside the uploads directory.', 'really-simple-csv-importer'));
+            $real_file  = $this->getUploadsPath($file);
+            if ( ! $real_file ) {
                 return 0;
             }
             $file = $real_file;
@@ -397,6 +401,24 @@ class RSCSV_Import_Post_Helper
     }
 
     /**
+     * Resolve a local file path and make sure it is inside the uploads directory.
+     *
+     * @param (string) $file
+     * @return (string|false) The real path, or false (with an error added) if the file is outside uploads.
+     */
+    protected function getUploadsPath($file)
+    {
+        $upload_dir = wp_upload_dir();
+        $real_base  = realpath($upload_dir['basedir']);
+        $real_file  = ($file && file_exists($file)) ? realpath($file) : false;
+        if ( ! $real_base || ! $real_file || 0 !== strpos($real_file, trailingslashit($real_base)) ) {
+            $this->addError('invalid_attachment_path', __('The attachment file must be inside the uploads directory.', 'really-simple-csv-importer'));
+            return false;
+        }
+        return $real_file;
+    }
+
+    /**
      * A wrapper of update_attached_file
      *
      * @param (string) $value
@@ -405,7 +427,12 @@ class RSCSV_Import_Post_Helper
     {
         $post = $this->getPost();
         if ($post instanceof WP_Post) {
-            update_attached_file($post->ID, $value);
+            // Same rule as setAttachment(): the file must be inside the uploads directory.
+            $real_file = $this->getUploadsPath($value);
+            if ( ! $real_file ) {
+                return;
+            }
+            update_attached_file($post->ID, $real_file);
         } else {
             $this->addError('post_is_not_set', __('WP_Post object is not set.', 'really-simple-csv-importer'));
         }
