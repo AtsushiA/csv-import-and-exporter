@@ -81,6 +81,11 @@ class CSVIAE_Exporter {
 	);
 
 	/**
+	 * Output encodings that can be selected.
+	 */
+	const STRING_CODES = array( 'UTF-8', 'SJIS' );
+
+	/**
 	 * Constructor.
 	 *
 	 * @param array $args {
@@ -128,8 +133,9 @@ class CSVIAE_Exporter {
 
 		$parsed = wp_parse_args( $args, $defaults );
 
-		$this->post_type_obj      = get_post_type_object( sanitize_key( $parsed['post_type'] ) );
-		$this->posts_values       = array_map( 'sanitize_key', (array) $parsed['posts_values'] );
+		$this->post_type_obj = get_post_type_object( sanitize_key( $parsed['post_type'] ) );
+		// Column names are concatenated into the SELECT clause, so only known columns are allowed.
+		$this->posts_values       = array_values( array_intersect( array_map( 'sanitize_key', (array) $parsed['posts_values'] ), self::ALL_POSTS_VALUES ) );
 		$this->post_status        = array_map( 'sanitize_key', (array) $parsed['post_status'] );
 		$this->post_thumbnail     = (bool) $parsed['post_thumbnail'];
 		$this->post_parent        = (bool) $parsed['post_parent'];
@@ -142,7 +148,7 @@ class CSVIAE_Exporter {
 		$this->post_date_to       = sanitize_text_field( $parsed['post_date_to'] );
 		$this->post_modified_from = sanitize_text_field( $parsed['post_modified_from'] );
 		$this->post_modified_to   = sanitize_text_field( $parsed['post_modified_to'] );
-		$this->string_code        = sanitize_text_field( $parsed['string_code'] );
+		$this->string_code        = in_array( $parsed['string_code'], self::STRING_CODES, true ) ? $parsed['string_code'] : 'UTF-8';
 
 		// null = auto-detect all for the post type.
 		$this->taxonomies = ( null === $parsed['taxonomies'] )
