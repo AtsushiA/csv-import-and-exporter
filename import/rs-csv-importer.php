@@ -8,6 +8,8 @@ Author URI: https://en.digitalcube.jp/
 License: GPL version 2 or later - http://www.gnu.org/licenses/old-licenses/gpl-2.0.html
 */
 
+defined( 'ABSPATH' ) || exit;
+
 // Load Importer API
 require_once ABSPATH . 'wp-admin/includes/import.php';
 

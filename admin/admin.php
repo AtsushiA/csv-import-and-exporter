@@ -7,9 +7,6 @@
 
 defined( 'ABSPATH' ) || exit;
 
-// ダウンロードフォルダ
-$filename = CSVIAE_PLUGIN_DIR . '/download/';
-
 // 投稿タイプを取得
 $post_types = get_post_types( array(), 'objects' );
 
@@ -80,15 +77,6 @@ unset(
 		<p>
 			<?php $this->e( 'Please set the fields you would like to export with CSV.', 'CSVでエクスポートする項目を設定してください。' ); ?>
 		</p>
-
-		<?php if ( ! is_writable( $filename ) ) : // phpcs:ignore WordPress.WP.AlternativeFunctions ?>
-			<div class="error">
-				<p>
-					<?php $this->e( 'Please adjust your permissions so that you are able to edit the below directory.', '以下のディクレトリに書き込みができるようにパーミッションを変更してください。' ); ?><br>
-					<strong><?php echo esc_html( $filename ); ?></strong>
-				</p>
-			</div>
-		<?php endif; ?>
 
 		<ul class="plugin_tab">
 			<?php foreach ( $post_types as $post_type_obj ) : ?>
@@ -240,8 +228,7 @@ unset(
 							</table>
 						</div>
 
-						<?php $submit_disabled = ! is_writable( $filename ) ? 'disabled' : ''; // phpcs:ignore WordPress.WP.AlternativeFunctions ?>
-						<p class="submit"><input type="submit" class="button-primary" value="<?php $this->e( 'Export', 'エクスポート' ); ?> <?php echo esc_html( $post_type_obj->labels->name ); ?> CSV" <?php echo esc_attr( $submit_disabled ); ?>></p>
+						<p class="submit"><input type="submit" class="button-primary" value="<?php $this->e( 'Export', 'エクスポート' ); ?> <?php echo esc_html( $post_type_obj->labels->name ); ?> CSV"></p>
 					</form>
 				</div>
 			<?php endforeach; ?>

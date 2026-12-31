@@ -194,4 +194,46 @@ class ExporterTest extends WP_UnitTestCase {
 		$this->assertNotFalse( $col );
 		$this->assertSame( "'=1+1", $result['rows'][1][ $col ] );
 	}
+
+	/**
+	 * Columns outside the allowed list are not added to the SELECT clause.
+	 */
+	public function test_export_ignores_unknown_columns() {
+		self::factory()->post->create( array( 'post_password' => 'secret' ) );
+		$exporter = new CSVIAE_Exporter(
+			array(
+				'post_type'    => 'post',
+				'posts_values' => array( 'post_title', 'post_password', 'post_title--' ),
+				'taxonomies'   => array(),
+				'cf_fields'    => array(),
+			)
+		);
+
+		$result = $this->export_to_rows( $exporter );
+
+		$this->assertSame( 1, $result['count'] );
+		$this->assertContains( 'post_title', $result['rows'][0] );
+		$this->assertNotContains( 'post_password', $result['rows'][0] );
+	}
+
+	/**
+	 * An unknown output encoding falls back to UTF-8.
+	 */
+	public function test_unknown_string_code_falls_back_to_utf8() {
+		$exporter = new CSVIAE_Exporter(
+			array(
+				'post_type'   => 'post',
+				'string_code' => "UTF-8\r\nX-Injected: 1",
+			)
+		);
+		$this->assertSame( 'UTF-8', $exporter->get_string_code() );
+
+		$sjis = new CSVIAE_Exporter(
+			array(
+				'post_type'   => 'post',
+				'string_code' => 'SJIS',
+			)
+		);
+		$this->assertSame( 'SJIS', $sjis->get_string_code() );
+	}
 }
