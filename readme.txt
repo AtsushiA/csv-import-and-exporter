@@ -4,7 +4,7 @@ Donate link: http://www.amazon.co.jp/registry/wishlist/2TUGZOYJW8T4T/?_encoding=
 Tags: : csv, custom post, import, export, extract, import, csv import, csv importer, csv to custom post type, import, import CSV, wordpress csv import
 Requires at least: 3.0 or higher
 Tested up to: 6.8.1
-Stable tag: 1.1.2
+Stable tag: 1.1.3
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 
@@ -213,6 +213,9 @@ function wp_csv_exporter_price_filter( $field, $post_id ) {
 
 
 == Changelog ==
+**1.1.3 - December 31, 2026**
+* CI: Test against the latest WordPress version fetched from the WordPress.org API.
+
 **1.1.2 - December 31, 2026**
 Security: apply the uploads-directory check when updating attachments and refuse attachment-file meta keys on import, allowlist export columns and encodings, and add a direct-access guard to the importer. Fix: the export button is no longer disabled after activation.
 
